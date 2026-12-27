@@ -331,7 +331,7 @@ button {
 .path-field input {
   width: 100%;
   height: 36px;
-  padding: 0 10px 0 32px;
+  padding: 0 34px 0 32px;
   border: 1px solid var(--line);
   border-radius: 9px;
   outline: none;
@@ -352,6 +352,155 @@ button {
 
 .path-field input[aria-invalid="true"] {
   border-color: rgba(255, 107, 122, 0.55);
+}
+
+.path-menu-btn {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition: color 0.16s, background 0.16s;
+}
+
+.path-menu-btn:hover:not(:disabled),
+.path-menu-btn[aria-expanded="true"] {
+  background: var(--panel-2);
+  color: var(--text);
+}
+
+.path-menu-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.path-menu-btn:focus-visible,
+.sibling-nav-btn:focus-visible,
+.sibling-option:focus-visible {
+  outline: 2px solid var(--accent, var(--left));
+  outline-offset: -2px;
+}
+
+.path-menu-btn svg {
+  width: 14px;
+  height: 14px;
+}
+
+.sibling-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  left: 0;
+  z-index: 40;
+  max-height: 280px;
+  padding: 4px;
+  overflow: auto;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: #141821;
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.5);
+  text-align: left;
+}
+
+.sibling-menu-head {
+  padding: 6px 8px 5px;
+  overflow: hidden;
+  color: var(--faint);
+  font-size: 10px;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sibling-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 9px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text);
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.14s, color 0.14s;
+}
+
+.sibling-option:hover:not(.is-current) {
+  background: var(--panel-2);
+}
+
+.sibling-option.is-current {
+  background: rgba(var(--accent-rgb), 0.14);
+  color: var(--accent);
+  font-weight: 650;
+}
+
+.sibling-option-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sibling-option-check {
+  flex: none;
+  color: var(--accent);
+  font-size: 11px;
+}
+
+.sibling-nav {
+  display: flex;
+  flex: none;
+  height: 36px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #0c0f15;
+}
+
+.sibling-nav-btn {
+  display: grid;
+  place-items: center;
+  width: 25px;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-right: 1px solid var(--line);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition: color 0.14s, background 0.14s;
+}
+
+.sibling-nav-btn:last-child {
+  border-right: 0;
+}
+
+.sibling-nav-btn:hover:not(:disabled) {
+  background: var(--panel-2);
+  color: var(--text);
+}
+
+.sibling-nav-btn:disabled {
+  opacity: 0.28;
+  cursor: not-allowed;
+}
+
+.sibling-nav-btn svg {
+  width: 13px;
+  height: 13px;
 }
 
 .btn {
