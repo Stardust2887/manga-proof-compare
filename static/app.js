@@ -40,6 +40,8 @@
     wheelLockUntil: 0,
     pickBusy: { left: false, right: false },
     errors: { left: null, right: null },
+    siblings: { left: null, right: null },
+    siblingSeq: { left: 0, right: 0 },
     refreshing: false,
     settingsSeq: 0,
     toastTimer: null,
@@ -126,6 +128,13 @@
       exitOverlay: $('exitOverlay'),
     };
 
+    for (const side of SIDES) {
+      els[`${side}SiblingBtn`] = $(`${side}SiblingBtn`);
+      els[`${side}SiblingMenu`] = $(`${side}SiblingMenu`);
+      els[`${side}PrevFolder`] = $(`${side}PrevFolder`);
+      els[`${side}NextFolder`] = $(`${side}NextFolder`);
+    }
+
     panes = {};
     for (const side of SIDES) {
       const root = document.querySelector(`.pane[data-side="${side}"]`);
@@ -146,6 +155,16 @@
       if (!els.leftPath.value) els.leftPath.focus();
     }, 80);
     loadSettings();
+
+    // 支持通过 URL 参数 ?left=<原图目录>&right=<译文目录>（或启动参数 --left/--right）预填并自动载入
+    const urlParams = new URLSearchParams(window.location.search);
+    const initLeft = urlParams.get('left') || '';
+    const initRight = urlParams.get('right') || '';
+    if (initLeft || initRight) {
+      if (initLeft) els.leftPath.value = initLeft;
+      if (initRight) els.rightPath.value = initRight;
+      loadBoth(initLeft, initRight, { toastErrors: true });
+    }
   }
 
   function bindEvents() {
@@ -167,9 +186,25 @@
         }, 30);
       });
 
+      input.addEventListener('input', () => {
+        closeAllMenus();
+        updateSiblingControls(side);
+      });
+
       loadBtn.addEventListener('click', () => loadFolder(side));
       pickBtn.addEventListener('click', () => chooseFolder(side));
+      els[`${side}SiblingBtn`].addEventListener('click', (event) => {
+        event.stopPropagation();
+        toggleSiblingMenu(side);
+      });
+      els[`${side}PrevFolder`].addEventListener('click', () => stepSibling(side, -1));
+      els[`${side}NextFolder`].addEventListener('click', () => stepSibling(side, 1));
     }
+
+    document.addEventListener('click', (event) => {
+      const target = event.target instanceof Element ? event.target : null;
+      if (!target || !target.closest('.path-field')) closeAllMenus();
+    });
 
     els.swapBtn.addEventListener('click', swapSides);
     els.refreshBtn.addEventListener('click', refreshAll);
@@ -270,6 +305,212 @@
         showToast('每侧页数已切换，但未能保存到本机设置', 'warning');
       }
     }
+  }
+
+  /* ---------- sibling folders: dropdown & up/down ---------- */
+
+  function cleanInputPath(raw) {
+    return String(raw || '').trim().replace(/^["']|["']$/g, '');
+  }
+
+  function samePath(a, b) {
+    if (!a || !b) return false;
+    return a === b || a.toLowerCase() === b.toLowerCase();
+  }
+
+  function isCardLoading(side) {
+    return els[`${side}Card`].classList.contains('is-loading');
+  }
+
+  function siblingMatchesInput(side) {
+    const siblings = state.siblings[side];
+    if (!siblings) return false;
+    return samePath(siblings.current, cleanInputPath(els[`${side}Path`].value));
+  }
+
+  function setSiblings(side, siblings) {
+    state.siblings[side] =
+      siblings && Array.isArray(siblings.folders) && siblings.folders.length
+        ? siblings
+        : null;
+    renderSiblingMenu(side);
+    updateSiblingControls(side);
+  }
+
+  function closeAllMenus() {
+    for (const side of SIDES) {
+      els[`${side}SiblingMenu`].hidden = true;
+      els[`${side}SiblingBtn`].setAttribute('aria-expanded', 'false');
+    }
+  }
+
+  function updateSiblingControls(side) {
+    const menuBtn = els[`${side}SiblingBtn`];
+    const prevBtn = els[`${side}PrevFolder`];
+    const nextBtn = els[`${side}NextFolder`];
+    const siblings = state.siblings[side];
+    const loading = isCardLoading(side);
+    const matches = siblingMatchesInput(side);
+    const folders = siblings?.folders || [];
+    const index = matches ? siblings.index : -1;
+
+    menuBtn.disabled = loading;
+    prevBtn.disabled = loading || !matches || index <= 0;
+    nextBtn.disabled = loading || !matches || index >= folders.length - 1;
+    menuBtn.title =
+      matches && folders.length
+        ? `选择同级文件夹（共 ${folders.length} 个）`
+        : '选择同级文件夹';
+    menuBtn.setAttribute('aria-label', `选择${SIDE_LABEL[side]}同级文件夹`);
+
+    if (matches && index > 0) {
+      const name = folders[index - 1].name;
+      prevBtn.title = `上一个同级文件夹：${name}`;
+      prevBtn.setAttribute('aria-label', `${SIDE_LABEL[side]}上一个同级文件夹：${name}`);
+    } else {
+      prevBtn.title = '已是第一个同级文件夹';
+      prevBtn.setAttribute('aria-label', `${SIDE_LABEL[side]}已是第一个同级文件夹`);
+    }
+
+    if (matches && index < folders.length - 1) {
+      const name = folders[index + 1].name;
+      nextBtn.title = `下一个同级文件夹：${name}`;
+      nextBtn.setAttribute('aria-label', `${SIDE_LABEL[side]}下一个同级文件夹：${name}`);
+    } else {
+      nextBtn.title = '已是最后一个同级文件夹';
+      nextBtn.setAttribute('aria-label', `${SIDE_LABEL[side]}已是最后一个同级文件夹`);
+    }
+  }
+
+  function renderSiblingMenu(side) {
+    const menu = els[`${side}SiblingMenu`];
+    const siblings = state.siblings[side];
+    const fragment = document.createDocumentFragment();
+
+    if (siblings) {
+      const head = document.createElement('div');
+      head.className = 'sibling-menu-head';
+      head.textContent = `同级文件夹 · ${siblings.parent}`;
+      head.title = siblings.parent;
+      fragment.appendChild(head);
+
+      siblings.folders.forEach((folder, index) => {
+        const option = document.createElement('button');
+        option.type = 'button';
+        option.className = 'sibling-option';
+        const current = index === siblings.index;
+        if (current) option.classList.add('is-current');
+        option.setAttribute('role', 'option');
+        option.setAttribute('aria-selected', String(current));
+        option.title = folder.path;
+
+        const name = document.createElement('span');
+        name.className = 'sibling-option-name';
+        name.textContent = folder.name;
+        const check = document.createElement('span');
+        check.className = 'sibling-option-check';
+        check.textContent = current ? '✓' : '';
+        option.append(name, check);
+
+        option.addEventListener('click', () => {
+          closeAllMenus();
+          if (index !== siblings.index) switchSibling(side, index);
+        });
+        fragment.appendChild(option);
+      });
+    }
+
+    menu.replaceChildren(fragment);
+    menu.hidden = true;
+    els[`${side}SiblingBtn`].setAttribute('aria-expanded', 'false');
+  }
+
+  function focusSiblingOption(side, mode = 'current') {
+    const options = Array.from(
+      els[`${side}SiblingMenu`].querySelectorAll('.sibling-option')
+    );
+    if (!options.length) return;
+    let target = options.findIndex((item) => item.classList.contains('is-current'));
+    if (mode === 'first') target = 0;
+    if (mode === 'last') target = options.length - 1;
+    if (target < 0) target = 0;
+    options[target].focus();
+  }
+
+  function moveSiblingFocus(side, delta) {
+    const options = Array.from(
+      els[`${side}SiblingMenu`].querySelectorAll('.sibling-option')
+    );
+    if (!options.length) return;
+    const current = options.indexOf(document.activeElement);
+    const next =
+      current < 0
+        ? delta > 0
+          ? 0
+          : options.length - 1
+        : (current + delta + options.length) % options.length;
+    options[next].focus();
+  }
+
+  async function toggleSiblingMenu(side) {
+    const menu = els[`${side}SiblingMenu`];
+    const wasOpen = !menu.hidden;
+    closeAllMenus();
+    if (wasOpen) return;
+
+    const raw = els[`${side}Path`].value.trim();
+    if (!raw) {
+      showToast('请先输入或选择当前文件夹路径', 'warning');
+      return;
+    }
+
+    const cached = state.siblings[side];
+    if (cached && samePath(cached.current, cleanInputPath(raw))) {
+      renderSiblingMenu(side);
+      menu.hidden = false;
+      els[`${side}SiblingBtn`].setAttribute('aria-expanded', 'true');
+      focusSiblingOption(side, 'current');
+      return;
+    }
+
+    const seq = ++state.siblingSeq[side];
+    els[`${side}SiblingBtn`].disabled = true;
+    try {
+      const data = await api('/api/siblings', { method: 'POST', body: { path: raw } });
+      if (seq !== state.siblingSeq[side]) return;
+      els[`${side}Path`].value = data.current;
+      setSiblings(side, data);
+      renderSiblingMenu(side);
+      menu.hidden = false;
+      els[`${side}SiblingBtn`].setAttribute('aria-expanded', 'true');
+      focusSiblingOption(side, 'current');
+    } catch (error) {
+      if (seq === state.siblingSeq[side]) {
+        showToast(error.message || '读取同级文件夹失败', 'error');
+      }
+    } finally {
+      if (seq === state.siblingSeq[side]) {
+        els[`${side}SiblingBtn`].disabled = false;
+        updateSiblingControls(side);
+      }
+    }
+  }
+
+  function switchSibling(side, index) {
+    const siblings = state.siblings[side];
+    const folder = siblings?.folders?.[index];
+    if (!folder) return;
+    els[`${side}Path`].value = folder.path;
+    closeAllMenus();
+    loadFolder(side, { force: true });
+  }
+
+  function stepSibling(side, delta) {
+    const siblings = state.siblings[side];
+    if (!siblings || !siblingMatchesInput(side)) return;
+    const target = siblings.index + delta;
+    if (target < 0 || target >= siblings.folders.length) return;
+    switchSibling(side, target);
   }
 
   /* ---------- folder loading ---------- */
@@ -416,6 +657,7 @@
     [state.errors.left, state.errors.right] = [state.errors.right, state.errors.left];
     state.loadSeq.left += 1;
     state.loadSeq.right += 1;
+    closeAllMenus();
 
     for (const side of SIDES) {
       if (state[side]) setCardSuccess(side, state[side]);
@@ -493,6 +735,7 @@
     els[`${side}Msg`].title = '';
     els[`${side}Path`].title = '';
     els[`${side}Path`].removeAttribute('aria-invalid');
+    setSiblings(side, null);
   }
 
   function setCardLoading(side) {
@@ -504,6 +747,7 @@
     els[`${side}Msg`].title = '';
     els[`${side}Path`].title = '';
     els[`${side}Path`].removeAttribute('aria-invalid');
+    updateSiblingControls(side);
   }
 
   function setCardSuccess(side, data) {
@@ -520,6 +764,7 @@
     els[`${side}Msg`].title = warnings.length ? warnings.join('\n') : data.path;
     els[`${side}Path`].title = data.path;
     els[`${side}Path`].removeAttribute('aria-invalid');
+    setSiblings(side, data.siblings || null);
   }
 
   function setCardError(side, message) {
@@ -531,6 +776,7 @@
     els[`${side}Msg`].title = message;
     els[`${side}Path`].title = message;
     els[`${side}Path`].setAttribute('aria-invalid', 'true');
+    setSiblings(side, null);
   }
 
   /* ---------- pairing & summary ---------- */
@@ -973,10 +1219,49 @@
   function onKeyDown(event) {
     if (event.key === 'F5') {
       event.preventDefault();
+      closeAllMenus();
       refreshAll();
       return;
     }
     if (event.ctrlKey || event.metaKey || event.altKey) return;
+
+    const openSide = SIDES.find(
+      (side) => !els[`${side}SiblingMenu`].hidden
+    );
+    if (openSide) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeAllMenus();
+        els[`${openSide}SiblingBtn`].focus();
+        return;
+      }
+      if (event.key === 'ArrowDown') {
+        event.preventDefault();
+        moveSiblingFocus(openSide, 1);
+        return;
+      }
+      if (event.key === 'ArrowUp') {
+        event.preventDefault();
+        moveSiblingFocus(openSide, -1);
+        return;
+      }
+      if (event.key === 'Home') {
+        event.preventDefault();
+        focusSiblingOption(openSide, 'first');
+        return;
+      }
+      if (event.key === 'End') {
+        event.preventDefault();
+        focusSiblingOption(openSide, 'last');
+        return;
+      }
+      if (event.key === 'Enter' || event.key === ' ') return;
+      if (
+        ['ArrowLeft', 'ArrowRight', 'PageDown', 'PageUp'].includes(event.key)
+      ) {
+        return;
+      }
+    }
 
     const target = event.target instanceof Element ? event.target : null;
     const isTyping = Boolean(
