@@ -1,0 +1,38 @@
+name: Build and publish release
+
+on:
+  push:
+    paths:
+      - '.github/workflows/release.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Build source archive
+        run: |
+          mkdir -p dist
+          git archive --format=zip --prefix=manga-proof-compare/ -o dist/manga-proof-compare-v1.2.0.zip HEAD
+          ls -lh dist/manga-proof-compare-v1.2.0.zip
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view v1.2.0 >/dev/null 2>&1; then
+            gh release upload v1.2.0 dist/manga-proof-compare-v1.2.0.zip --clobber
+          else
+            gh release create v1.2.0 dist/manga-proof-compare-v1.2.0.zip \
+              --target "$GITHUB_SHA" \
+              --title "v1.2.0 · 漫译校对" \
+              --notes "轻量零依赖的双栏图集对比工具：每侧 1–9 张网格、按批同步翻页、同级文件夹下拉选择与上下快捷切换。"
+          fi
