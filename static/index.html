@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="app-token" content="{{APP_TOKEN}}">
+  <meta name="color-scheme" content="dark">
+  <title>漫译校对 · 双栏图集对比</title>
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3.5" y="5" width="7" height="14" rx="1.6"></rect>
+            <rect x="13.5" y="5" width="7" height="14" rx="1.6"></rect>
+            <path d="M10.5 12h3"></path>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <div class="brand-title">漫译校对</div>
+          <div class="brand-sub">双栏图集对比 · 本地运行</div>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <div class="pair-status" id="pairStatus" data-tone="idle" aria-live="polite">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span id="pairStatusText">等待导入</span>
+        </div>
+        <button class="icon-btn" id="refreshBtn" type="button" title="重新读取两个文件夹（F5）">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M20 11a8 8 0 1 0-2.2 6.3"></path>
+            <path d="M20 5v6h-6"></path>
+          </svg>
+          <span>刷新</span>
+        </button>
+        <button class="icon-btn" id="exitBtn" type="button" title="退出工具">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3v9"></path>
+            <path d="M7.2 6.6a8 8 0 1 0 9.6 0"></path>
+          </svg>
+          <span>退出</span>
+        </button>
+      </div>
+    </header>
+
+    <section class="folder-bar" aria-label="导入两个图片文件夹">
+      <div class="folder-card left" id="leftCard">
+        <div class="folder-head">
+          <span class="side-badge" aria-hidden="true">A</span>
+          <span class="folder-title">左侧图集</span>
+          <span class="folder-name" id="leftFolderName">未导入</span>
+        </div>
+        <div class="folder-controls">
+          <div class="path-field">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"></path>
+            </svg>
+            <input id="leftPath" type="text" spellcheck="false" autocomplete="off" placeholder="粘贴左侧文件夹路径，按 Enter 载入" aria-label="左侧文件夹路径">
+          </div>
+          <button class="btn primary" id="leftLoad" type="button">载入</button>
+          <button class="btn ghost" id="leftPick" type="button" title="选择左侧文件夹">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"></path>
+            </svg>
+            <span>选择</span>
+          </button>
+        </div>
+        <div class="folder-foot">
+          <span class="folder-msg" id="leftMsg">等待选择文件夹</span>
+        </div>
+      </div>
+
+      <button class="swap-btn" id="swapBtn" type="button" title="交换左右两侧" aria-label="交换左右两侧">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M7 7h11"></path>
+          <path d="m15 4 3 3-3 3"></path>
+          <path d="M17 17H6"></path>
+          <path d="m9 14-3 3 3 3"></path>
+        </svg>
+      </button>
+
+      <div class="folder-card right" id="rightCard">
+        <div class="folder-head">
+          <span class="side-badge" aria-hidden="true">B</span>
+          <span class="folder-title">右侧图集</span>
+          <span class="folder-name" id="rightFolderName">未导入</span>
+        </div>
+        <div class="folder-controls">
+          <div class="path-field">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"></path>
+            </svg>
+            <input id="rightPath" type="text" spellcheck="false" autocomplete="off" placeholder="粘贴右侧文件夹路径，按 Enter 载入" aria-label="右侧文件夹路径">
+          </div>
+          <button class="btn primary" id="rightLoad" type="button">载入</button>
+          <button class="btn ghost" id="rightPick" type="button" title="选择右侧文件夹">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"></path>
+            </svg>
+            <span>选择</span>
+          </button>
+        </div>
+        <div class="folder-foot">
+          <span class="folder-msg" id="rightMsg">等待选择文件夹</span>
+        </div>
+      </div>
+    </section>
+
+    <main class="viewer-area">
+      <section class="welcome" id="welcome">
+        <div class="welcome-inner">
+          <div class="welcome-art" aria-hidden="true">
+            <div class="mini-page left">
+              <span></span><span></span><span></span><span></span>
+            </div>
+            <div class="mini-link">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M8 7h8"></path>
+                <path d="m13 4 3 3-3 3"></path>
+                <path d="M16 17H8"></path>
+                <path d="m11 14-3 3 3 3"></path>
+              </svg>
+            </div>
+            <div class="mini-page right">
+              <span></span><span></span><span></span><span></span>
+            </div>
+          </div>
+          <p class="eyebrow">LOCAL IMAGE PROOFING</p>
+          <h1>两套图集，一屏校对。</h1>
+          <p class="welcome-lead">分别导入左右文件夹，同名图片会自动对齐。每侧可选 1–9 张，滚轮一次翻一批。</p>
+          <div class="steps">
+            <div class="step">
+              <span class="step-num">01 / LEFT</span>
+              <b>导入左侧</b>
+              <small>粘贴路径、按 Enter，或选择文件夹</small>
+            </div>
+            <div class="step">
+              <span class="step-num">02 / RIGHT</span>
+              <b>导入右侧</b>
+              <small>按文件名自动配对，不要求扩展名一致</small>
+            </div>
+            <div class="step">
+              <span class="step-num">03 / REVIEW</span>
+              <b>整批滚动校对</b>
+              <small>每侧 1–9 张可选，滚轮或方向键翻下一批</small>
+            </div>
+          </div>
+          <button class="demo-btn" id="demoBtn" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M8 5.5v13l10-6.5z"></path>
+            </svg>
+            <span>载入示例图集</span>
+          </button>
+          <p class="welcome-note">按去掉扩展名后的名称配对，例如 1.jpg ↔ 1.png · 只读取本机文件，不上传图片</p>
+        </div>
+      </section>
+
+      <section class="compare" id="compare" aria-label="图片对比区域" hidden>
+        <article class="pane left" data-side="left">
+          <header class="pane-head">
+            <span class="side-badge" aria-hidden="true">A</span>
+            <span class="pane-role">左侧图集</span>
+            <span class="pane-file" data-role="file">—</span>
+            <span class="pane-meta" data-role="meta"></span>
+          </header>
+          <div class="stage" data-role="stage">
+            <div class="page-grid" data-role="grid" data-count="4"></div>
+            <div class="stage-loading" data-role="loading" hidden aria-label="图片载入中">
+              <span class="spinner"></span>
+            </div>
+          </div>
+        </article>
+
+        <article class="pane right" data-side="right">
+          <header class="pane-head">
+            <span class="side-badge" aria-hidden="true">B</span>
+            <span class="pane-role">右侧图集</span>
+            <span class="pane-file" data-role="file">—</span>
+            <span class="pane-meta" data-role="meta"></span>
+          </header>
+          <div class="stage" data-role="stage">
+            <div class="page-grid" data-role="grid" data-count="4"></div>
+            <div class="stage-loading" data-role="loading" hidden aria-label="图片载入中">
+              <span class="spinner"></span>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <footer class="dock" id="dock" hidden>
+        <div class="dock-group">
+          <button class="dock-btn" id="prevBtn" type="button" title="上一批（↑ / ← / 滚轮向上）" aria-label="上一批">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m6 14 6-6 6 6"></path>
+            </svg>
+          </button>
+          <div class="counter" aria-live="polite" aria-atomic="true">
+            <span id="pageCurrent">01–04</span>
+            <span class="counter-sep">/</span>
+            <span id="pageTotal">01</span>
+          </div>
+          <button class="dock-btn" id="nextBtn" type="button" title="下一批（↓ / → / 滚轮向下）" aria-label="下一批">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m6 10 6 6 6-6"></path>
+            </svg>
+          </button>
+        </div>
+        <div class="dock-divider" aria-hidden="true"></div>
+        <div class="scrubber">
+          <input type="range" id="pageSlider" min="0" max="0" value="0" step="1" aria-label="批次进度">
+          <div class="dock-hint" id="dockHint">第 1 / 1 批 · 滚轮 / ↑ ↓ 切换下一批</div>
+        </div>
+        <div class="dock-divider dock-divider-count" aria-hidden="true"></div>
+        <div class="page-count" role="group" aria-label="每侧显示页数">
+          <span class="page-count-label">每侧</span>
+          <div class="count-options" id="countOptions">
+            <button class="count-btn" type="button" data-count="1" aria-pressed="false" title="每侧显示 1 张">1</button>
+            <button class="count-btn" type="button" data-count="2" aria-pressed="false" title="每侧显示 2 张">2</button>
+            <button class="count-btn" type="button" data-count="3" aria-pressed="false" title="每侧显示 3 张">3</button>
+            <button class="count-btn is-active" type="button" data-count="4" aria-pressed="true" title="每侧显示 4 张">4</button>
+            <button class="count-btn" type="button" data-count="5" aria-pressed="false" title="每侧显示 5 张">5</button>
+            <button class="count-btn" type="button" data-count="6" aria-pressed="false" title="每侧显示 6 张">6</button>
+            <button class="count-btn" type="button" data-count="7" aria-pressed="false" title="每侧显示 7 张">7</button>
+            <button class="count-btn" type="button" data-count="8" aria-pressed="false" title="每侧显示 8 张">8</button>
+            <button class="count-btn" type="button" data-count="9" aria-pressed="false" title="每侧显示 9 张">9</button>
+          </div>
+          <span class="page-count-unit">张</span>
+        </div>
+      </footer>
+    </main>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <div class="exit-overlay" id="exitOverlay" hidden>
+    <h2>工具已退出</h2>
+    <p>本地服务已经停止，现在可以关闭这个窗口。</p>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
