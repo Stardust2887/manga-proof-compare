@@ -88,6 +88,32 @@ class ScanTests(unittest.TestCase):
             with self.assertRaisesRegex(app.UserInputError, "没有找到支持的图片"):
                 app.scan_payload(Path(temp_dir), "token")
 
+    def test_sibling_payload_sorts_folders_and_finds_index(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            parent = Path(temp_dir).resolve()
+            for name in ("b10", "b2", "b1", ".cache"):
+                (parent / name).mkdir()
+            (parent / "note.txt").write_text("x", encoding="utf-8")
+            current = parent / "b2"
+
+            result = app.sibling_payload(current)
+
+            self.assertEqual(app._alias_key(result["parent"]), app._alias_key(parent))
+            self.assertEqual(app._alias_key(result["current"]), app._alias_key(current))
+            self.assertEqual(
+                [item["name"] for item in result["folders"]], ["b1", "b2", "b10"]
+            )
+            self.assertEqual(result["index"], 1)
+            self.assertEqual(app._alias_key(result["folders"][1]["path"]), app._alias_key(current))
+
+    def test_sibling_payload_at_root_contains_current_only(self) -> None:
+        root = Path(tempfile.gettempdir()).anchor
+        if not root:
+            self.skipTest("No root path on this platform")
+        result = app.sibling_payload(Path(root).resolve())
+        self.assertEqual(len(result["folders"]), 1)
+        self.assertEqual(result["index"], 0)
+
     def test_settings_load_save_and_fallback(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             settings_file = Path(temp_dir) / "nested" / "settings.json"
@@ -181,7 +207,43 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(data["count"], 3)
         self.assertEqual([item["key"] for item in data["files"]], ["1", "2", "10"])
-        self.assertEqual(data["path"], str(self.folder.resolve()))
+        self.assertEqual(app._alias_key(data["path"]), app._alias_key(self.folder))
+        self.assertIn("siblings", data)
+        self.assertIn("folders", data["siblings"])
+        self.assertGreaterEqual(len(data["siblings"]["folders"]), 1)
+
+    def test_siblings_endpoint_requires_token_and_lists_neighbors(self) -> None:
+        status, _ = http_json(
+            f"{self.base}/api/siblings", method="POST", body={"path": str(self.folder)}
+        )
+        self.assertEqual(status, 403)
+
+        first = self.folder / "b1"
+        second = self.folder / "b2"
+        third = self.folder / "b10"
+        for item in (first, second, third):
+            item.mkdir()
+
+        status, data = http_json(
+            f"{self.base}/api/siblings",
+            method="POST",
+            body={"path": str(second)},
+            token=self.token,
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(app._alias_key(data["current"]), app._alias_key(second))
+        names = [item["name"] for item in data["folders"]]
+        self.assertEqual(names, ["b1", "b2", "b10", "empty"])
+        self.assertEqual(data["index"], 1)
+
+        status, data = http_json(
+            f"{self.base}/api/siblings",
+            method="POST",
+            body={"path": str(self.folder / "missing")},
+            token=self.token,
+        )
+        self.assertEqual(status, 400)
+        self.assertIn("找不到", data["error"])
 
     def test_scan_error_messages(self) -> None:
         status, data = http_json(
