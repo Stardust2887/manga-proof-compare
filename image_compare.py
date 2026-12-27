@@ -25,7 +25,7 @@ from typing import Any
 from urllib.parse import parse_qs, urlencode, urlparse
 
 APP_NAME = "漫译校对"
-APP_VERSION = "1.1.0"
+APP_VERSION = "1.2.0"
 BASE_DIR = Path(__file__).resolve().parent
 STATIC_DIR = BASE_DIR / "static"
 DEMO_LEFT = BASE_DIR / "demo" / "原文"
@@ -82,7 +82,7 @@ def normalize_folder_path(raw: str) -> Path:
     if not expanded.is_absolute():
         raise UserInputError("请输入完整路径，例如 D:\\漫画\\第1话\\原文")
     try:
-        folder = expanded.resolve()
+        folder = Path(os.path.abspath(expanded))  # 保留 Junction 别名路径，不解析成真实目录名
     except OSError as exc:
         raise UserInputError(f"无法访问这个路径：{exc}") from exc
     if not folder.exists():
@@ -140,6 +140,55 @@ def _file_payload(path: Path, token: str) -> dict[str, Any]:
     }
 
 
+def _alias_key(path: Path | str) -> str:
+    """比较路径时不跟随 Junction/符号链接，保留用户传入的别名路径。"""
+    return os.path.normcase(os.path.abspath(str(path)))
+
+
+def sibling_payload(folder: Path) -> dict[str, Any]:
+    """列出同一父目录下的其他文件夹，供路径下拉和上下切换使用。"""
+    current = Path(os.path.abspath(folder))
+    parent = current.parent
+    folders: list[Path] = [current]
+    if parent != current:
+        try:
+            discovered: list[Path] = []
+            seen: set[str] = set()
+            for entry in parent.iterdir():
+                if entry.name.startswith("."):
+                    continue
+                try:
+                    if not entry.is_dir():
+                        continue
+                except OSError:
+                    continue
+                alias = Path(os.path.abspath(entry))
+                key = _alias_key(alias)
+                if key in seen:
+                    continue
+                seen.add(key)
+                discovered.append(alias)
+            current_key = _alias_key(current)
+            if all(_alias_key(item) != current_key for item in discovered):
+                discovered.append(current)
+            folders = sorted(discovered, key=lambda item: natural_key(item.name))
+        except OSError:
+            folders = [current]
+    current_key = _alias_key(current)
+    index = next(
+        (i for i, item in enumerate(folders) if _alias_key(item) == current_key),
+        0,
+    )
+    return {
+        "parent": str(parent),
+        "current": str(current),
+        "folders": [
+            {"name": item.name or str(item), "path": str(item)} for item in folders
+        ],
+        "index": index,
+    }
+
+
 def scan_payload(folder: Path, token: str) -> dict[str, Any]:
     files, warnings = scan_folder(folder)
     if not files:
@@ -151,6 +200,7 @@ def scan_payload(folder: Path, token: str) -> dict[str, Any]:
         "count": len(files),
         "files": [_file_payload(path, token) for path in files],
         "warnings": warnings,
+        "siblings": sibling_payload(folder),
     }
 
 
@@ -540,6 +590,20 @@ class CompareHandler(BaseHTTPRequestHandler):
             self._send_json(200, {"ok": True, **payload})
             return
 
+        if route == "/api/siblings":
+            try:
+                data = self._read_json()
+                folder = normalize_folder_path(data.get("path", ""))
+                payload = sibling_payload(folder)
+            except UserInputError as exc:
+                self._error(400, str(exc))
+                return
+            except Exception:
+                self._error(500, "读取同级文件夹时发生意外错误")
+                return
+            self._send_json(200, {"ok": True, **payload})
+            return
+
         if route == "/api/pick-folder":
             try:
                 data = self._read_json()
@@ -696,17 +760,31 @@ def safe_print(*args: Any) -> None:
         pass
 
 
-def run(port: int = 0, no_browser: bool = False, debug: bool = False) -> int:
+def run(
+    port: int = 0,
+    no_browser: bool = False,
+    debug: bool = False,
+    left: str | None = None,
+    right: str | None = None,
+) -> int:
     if not STATIC_DIR.is_dir():
         safe_print(f"错误：找不到界面资源目录 {STATIC_DIR}")
         return 2
 
     server = create_server(port=port, debug=debug)
     actual_port = server.server_port
-    url = f"http://127.0.0.1:{actual_port}/?t={server.token}"
+    # 注意：严禁对传入路径使用 Path.resolve()，否则会把 NTFS Junction 别名解析回真实敏感目录名！
+    # abspath 只做规范化、不跟随链接目标，保证 --left 传别名 b<n> 时全程仍是干净别名路径。
+    params = [("t", server.token)]
+    if left:
+        params.append(("left", os.path.normpath(os.path.abspath(left))))
+    if right:
+        params.append(("right", os.path.normpath(os.path.abspath(right))))
+    url = f"http://127.0.0.1:{actual_port}/?{urlencode(params)}"
+    public_url = f"http://127.0.0.1:{actual_port}/?t={server.token}"
 
     if no_browser:
-        safe_print(f"{APP_NAME} 已启动：{url}")
+        safe_print(f"{APP_NAME} 已启动：{public_url}")
         safe_print("按 Ctrl+C 退出。")
         try:
             server.serve_forever(poll_interval=0.25)
@@ -723,7 +801,7 @@ def run(port: int = 0, no_browser: bool = False, debug: bool = False) -> int:
     )
     thread.start()
     process, profile_dir = launch_browser(url)
-    safe_print(f"{APP_NAME} 已启动：{url}")
+    safe_print(f"{APP_NAME} 已启动：{public_url}")
 
     try:
         if process is not None:
@@ -769,11 +847,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--port", type=int, default=0, help="本地端口，默认自动选择空闲端口")
     parser.add_argument("--no-browser", action="store_true", help="不自动打开窗口，仅启动本地服务")
     parser.add_argument("--debug", action="store_true", help="输出请求日志，便于排查问题")
+    parser.add_argument("--left", type=str, default=None, help="启动时自动填入并载入左侧（原图）文件夹路径")
+    parser.add_argument("--right", type=str, default=None, help="启动时自动填入并载入右侧（译文）文件夹路径")
     parser.add_argument("--version", action="version", version=f"%(prog)s {APP_VERSION}")
     args = parser.parse_args(argv)
     if args.port < 0 or args.port > 65535:
         parser.error("端口必须在 0 到 65535 之间")
-    return run(port=args.port, no_browser=args.no_browser, debug=args.debug)
+    return run(port=args.port, no_browser=args.no_browser, debug=args.debug, left=args.left, right=args.right)
 
 
 if __name__ == "__main__":
