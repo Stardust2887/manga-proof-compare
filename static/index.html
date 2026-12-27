@@ -60,6 +60,20 @@
               <path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"></path>
             </svg>
             <input id="leftPath" type="text" spellcheck="false" autocomplete="off" placeholder="粘贴左侧文件夹路径，按 Enter 载入" aria-label="左侧文件夹路径">
+            <button class="path-menu-btn" id="leftSiblingBtn" type="button" title="选择同级文件夹" aria-label="选择左侧同级文件夹" aria-haspopup="listbox" aria-expanded="false">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m6 9 6 6 6-6"></path>
+              </svg>
+            </button>
+            <div class="sibling-menu" id="leftSiblingMenu" role="listbox" aria-label="左侧同级文件夹" hidden></div>
+          </div>
+          <div class="sibling-nav" role="group" aria-label="切换左侧同级文件夹">
+            <button class="sibling-nav-btn" id="leftPrevFolder" type="button" title="上一个同级文件夹" aria-label="左侧上一个同级文件夹" disabled>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 14 6-6 6 6"></path></svg>
+            </button>
+            <button class="sibling-nav-btn" id="leftNextFolder" type="button" title="下一个同级文件夹" aria-label="左侧下一个同级文件夹" disabled>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 10 6 6 6-6"></path></svg>
+            </button>
           </div>
           <button class="btn primary" id="leftLoad" type="button">载入</button>
           <button class="btn ghost" id="leftPick" type="button" title="选择左侧文件夹">
@@ -95,6 +109,20 @@
               <path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"></path>
             </svg>
             <input id="rightPath" type="text" spellcheck="false" autocomplete="off" placeholder="粘贴右侧文件夹路径，按 Enter 载入" aria-label="右侧文件夹路径">
+            <button class="path-menu-btn" id="rightSiblingBtn" type="button" title="选择同级文件夹" aria-label="选择右侧同级文件夹" aria-haspopup="listbox" aria-expanded="false">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m6 9 6 6 6-6"></path>
+              </svg>
+            </button>
+            <div class="sibling-menu" id="rightSiblingMenu" role="listbox" aria-label="右侧同级文件夹" hidden></div>
+          </div>
+          <div class="sibling-nav" role="group" aria-label="切换右侧同级文件夹">
+            <button class="sibling-nav-btn" id="rightPrevFolder" type="button" title="上一个同级文件夹" aria-label="右侧上一个同级文件夹" disabled>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 14 6-6 6 6"></path></svg>
+            </button>
+            <button class="sibling-nav-btn" id="rightNextFolder" type="button" title="下一个同级文件夹" aria-label="右侧下一个同级文件夹" disabled>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 10 6 6 6-6"></path></svg>
+            </button>
           </div>
           <button class="btn primary" id="rightLoad" type="button">载入</button>
           <button class="btn ghost" id="rightPick" type="button" title="选择右侧文件夹">
