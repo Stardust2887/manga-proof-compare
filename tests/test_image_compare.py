@@ -133,6 +133,10 @@ class ScanTests(unittest.TestCase):
                         app.save_settings({"per_side": invalid})
 
     def test_pick_folder_returns_selected_path(self) -> None:
+        try:
+            import tkinter  # noqa: F401
+        except ImportError:
+            self.skipTest("tkinter is not available on this platform")
         with tempfile.TemporaryDirectory() as temp_dir:
             folder = Path(temp_dir).resolve()
             with (
